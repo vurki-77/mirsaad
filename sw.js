@@ -1,4 +1,4 @@
-const CACHE_NAME = "marsad-v7";
+const CACHE_NAME = "marsad-v8";
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -744,13 +744,21 @@
 
     if (firstSnapshot) markRoomResolved();
 
+    // المقارنة دقيقة بالمللي ثانية: تعديلان متتاليان خلال أقل من ثانية
+    // يجب أن ينتقل أحدهما للجهاز الآخر، وإلا بقيت النسختان مختلفتين.
     let action = "none";
-    if ((firstSnapshot && isPristineDefaults(state)) || remoteAt > localAt + 1000) {
+    const samePayload = stateSignature(state) === stateSignature(remoteState);
+    if (firstSnapshot && isPristineDefaults(state)) {
       action = "pull";
-    } else if (localAt > remoteAt + 1000) {
+    } else if (samePayload) {
+      action = "none";
+    } else if (remoteAt > localAt) {
+      action = "pull";
+    } else if (localAt > remoteAt) {
       action = "push";
-    } else if (manual && remoteAt > localAt) {
-      action = "pull";
+    } else if (remoteAt === localAt) {
+      // نادر: نفس الطابع الزمني ببيانات مختلفة — نفصل بالمعرّف بشكل ثابت.
+      action = String(data.deviceId || "") > String(syncState.deviceId || "") ? "pull" : "push";
     }
 
     syncState.lastSyncAt = Date.now();
