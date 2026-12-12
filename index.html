@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="مِرصاد — لوحة يومية هادئة لمتابعة العد التنازلي، التقدم الدراسي، وسلسلة الالتزام.">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="مِرصاد">
+  <title>مِرصاد — لوحة الانضباط اليومي</title>
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+
+  <script>
+    (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('marsad.v1') || 'null');
+        const theme = saved && saved.theme === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#000000');
+      } catch (error) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4"></circle>
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path d="M20.6 15.2A8.4 8.4 0 0 1 8.8 3.4 8.6 8.6 0 1 0 20.6 15.2Z"></path>
+    </symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24">
+      <path d="M11 5 6.8 8.5H3.5v7h3.3L11 19V5Z"></path>
+      <path d="M15 9.2a4 4 0 0 1 0 5.6M17.8 6.4a7.7 7.7 0 0 1 0 11.2"></path>
+    </symbol>
+    <symbol id="i-volume-off" viewBox="0 0 24 24">
+      <path d="M11 5 6.8 8.5H3.5v7h3.3L11 19V5Z"></path>
+      <path d="m16 9 5 5M21 9l-5 5"></path>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24">
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"></path>
+      <circle cx="12" cy="12" r="3"></circle>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"></path></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24">
+      <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+      <path d="M16 3v4M8 3v4M3 10h18"></path>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24">
+      <path d="M12 21V9M7 14l5-5 5 5M5 3h14"></path>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"></path>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"></path></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"></circle>
+      <path d="M12 7v5l3.5 2"></path>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M20 6v5h-5M4 18v-5h5"></path>
+      <path d="M6.1 9a7 7 0 0 1 11.5-2.3L20 11M4 13l2.4 4.3A7 7 0 0 0 17.9 15"></path>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3 4.5 6v5.4c0 4.5 3 7.7 7.5 9.6 4.5-1.9 7.5-5.1 7.5-9.6V6L12 3Z"></path>
+      <path d="m9 12 2 2 4-4"></path>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+      <path d="M5 15V5a2 2 0 0 1 2-2h10"></path>
+    </symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24">
+      <path d="M7.5 18a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.64 1.2A3.9 3.9 0 0 1 18 18H7.5Z"></path>
+    </symbol>
+  </svg>
+
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#" aria-label="مِرصاد — العودة إلى الأعلى">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="2.35" fill="currentColor"></circle>
+            <circle cx="12" cy="4.1" r="1.15" fill="currentColor"></circle>
+            <circle cx="17.6" cy="6.4" r="1.15" fill="currentColor"></circle>
+            <circle cx="19.9" cy="12" r="1.15" fill="currentColor"></circle>
+            <circle cx="17.6" cy="17.6" r="1.15" fill="currentColor"></circle>
+            <circle cx="12" cy="19.9" r="1.15" fill="currentColor"></circle>
+            <circle cx="6.4" cy="17.6" r="1.15" fill="currentColor"></circle>
+            <circle cx="4.1" cy="12" r="1.15" fill="currentColor"></circle>
+            <circle cx="6.4" cy="6.4" r="1.15" fill="currentColor"></circle>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>مِرصاد</strong>
+          <small>لوحة الانضباط</small>
+        </span>
+      </a>
+
+      <div class="header-actions">
+        <span class="save-pill" id="savePill">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="saveStatusHeader">محفوظ محلياً</span>
+        </span>
+        <button class="icon-button" id="themeToggle" type="button" aria-label="تبديل إلى الوضع الفاتح">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        </button>
+        <button class="icon-button" id="soundToggle" type="button" aria-label="كتم الصوت" aria-pressed="false">
+          <svg class="icon sound-on" aria-hidden="true"><use href="#i-volume"></use></svg>
+          <svg class="icon sound-off" aria-hidden="true"><use href="#i-volume-off"></use></svg>
+        </button>
+        <button class="icon-button icon-button--outlined" id="openSettings" type="button" aria-label="فتح الإعدادات" aria-haspopup="dialog" aria-controls="settingsLayer" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page" id="mainContent">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span id="currentDate">السبت، 12 ديسمبر 2026</span><span class="eyebrow-sep" aria-hidden="true"></span><span>لوحة اليوم</span></p>
+        <h1 id="heroTitle">تقدّمك، <span>بوضوح.</span></h1>
+      </div>
+      <p class="hero-description">سجّل خطواتك، راقب اقتراب مواعيدك، وحافظ على سلسلة الالتزام — كل ذلك في مساحة واحدة هادئة.</p>
+    </section>
+
+    <section class="section countdown-section" aria-labelledby="countdownTitle">
+      <div class="section-heading">
+        <div>
+          <p class="section-index">01 <span>/</span> الوقت</p>
+          <h2 id="countdownTitle">المواعيد القادمة</h2>
+        </div>
+        <p class="section-note"><span class="live-dot" aria-hidden="true"></span> عدّ تنازلي مباشر</p>
+      </div>
+      <div class="countdown-grid" id="countdownsGrid"></div>
+    </section>
+
+    <section class="section study-section" aria-labelledby="studyTitle">
+      <div class="section-heading">
+        <div>
+          <p class="section-index">02 <span>/</span> الدراسة</p>
+          <h2 id="studyTitle">مسار الإنجاز الدراسي</h2>
+        </div>
+        <p class="section-note" id="trackersSummary">دورتان · 98 من 387 عنصراً</p>
+      </div>
+      <div class="trackers-grid" id="trackersGrid"></div>
+    </section>
+
+    <section class="section habit-section" aria-labelledby="habitTitle">
+      <article class="habit-card" id="habitCard">
+        <div class="habit-top">
+          <div class="habit-copy">
+            <p class="section-index">03 <span>/</span> الالتزام</p>
+            <h2 id="habitTitle"><span id="habitTitleText">متتبع الالتزام</span> <span class="habit-target-label" id="habitTargetLabel">(90 يوم)</span></h2>
+            <p class="habit-subtitle">سلسلة صغيرة كل يوم، تُصنع منها نسخة مختلفة منك.</p>
+            <div class="habit-legend" aria-hidden="true">
+              <span><i class="legend-dot legend-dot--filled"></i> مكتمل</span>
+              <span><i class="legend-dot legend-dot--current"></i> اليوم الحالي</span>
+              <span><i class="legend-dot"></i> قادم</span>
+            </div>
+          </div>
+          <div class="habit-score">
+            <div class="habit-score-main">
+              <strong id="habitCount">0</strong>
+              <span id="habitTargetText">/ 90 يوم</span>
+            </div>
+            <span class="habit-percent" id="habitPercent">0%</span>
+          </div>
+        </div>
+
+        <div class="habit-board">
+          <div class="habit-grid" id="habitGrid" role="img" aria-label="لم يتم إنجاز أي يوم من أصل 90 يوماً"></div>
+        </div>
+
+        <div class="habit-footer">
+          <div class="habit-actions">
+            <button class="icon-button icon-button--large" id="habitMinus" type="button" aria-label="حذف آخر يوم مكتمل">
+              <svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg>
+            </button>
+            <button class="button button--primary button--habit" id="habitPlus" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+              <span>سجّل يوماً</span>
+            </button>
+          </div>
+          <p class="habit-message" id="habitMessage">ابدأ السلسلة اليوم — خطوة واحدة تكفي.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark brand-mark--small" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="2.35" fill="currentColor"></circle>
+            <circle cx="12" cy="4.1" r="1.15" fill="currentColor"></circle>
+            <circle cx="17.6" cy="6.4" r="1.15" fill="currentColor"></circle>
+            <circle cx="19.9" cy="12" r="1.15" fill="currentColor"></circle>
+            <circle cx="17.6" cy="17.6" r="1.15" fill="currentColor"></circle>
+            <circle cx="12" cy="19.9" r="1.15" fill="currentColor"></circle>
+            <circle cx="6.4" cy="17.6" r="1.15" fill="currentColor"></circle>
+            <circle cx="4.1" cy="12" r="1.15" fill="currentColor"></circle>
+            <circle cx="6.4" cy="6.4" r="1.15" fill="currentColor"></circle>
+          </svg>
+        </span>
+        <p><strong>مِرصاد</strong> <span>·</span> مساحتك الهادئة للانضباط.</p>
+      </div>
+      <div class="footer-meta">
+        <span class="footer-status"><span class="status-dot" aria-hidden="true"></span><span id="saveStatusFooter">محفوظ محلياً</span></span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span>بياناتك على جهازك فقط</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="modal-layer" id="settingsLayer" aria-hidden="true">
+    <div class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="settings-header">
+        <div>
+          <p class="eyebrow">مساحة التحكم</p>
+          <h2 id="settingsTitle">الإعدادات</h2>
+        </div>
+        <button class="icon-button" id="closeSettings" type="button" aria-label="إغلاق الإعدادات">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="settings-tabs" role="tablist" aria-label="أقسام الإعدادات">
+        <button class="settings-tab" id="tab-countdowns" type="button" role="tab" aria-selected="true" aria-controls="panel-countdowns" data-tab="countdowns">المواعيد</button>
+        <button class="settings-tab" id="tab-trackers" type="button" role="tab" aria-selected="false" aria-controls="panel-trackers" data-tab="trackers">المسارات</button>
+        <button class="settings-tab" id="tab-habit" type="button" role="tab" aria-selected="false" aria-controls="panel-habit" data-tab="habit">الالتزام</button>
+        <button class="settings-tab" id="tab-data" type="button" role="tab" aria-selected="false" aria-controls="panel-data" data-tab="data">البيانات</button>
+        <button class="settings-tab" id="tab-sync" type="button" role="tab" aria-selected="false" aria-controls="panel-sync" data-tab="sync">المزامنة</button>
+      </div>
+
+      <div class="settings-body">
+        <section class="settings-panel" id="panel-countdowns" role="tabpanel" aria-labelledby="tab-countdowns">
+          <div class="panel-heading">
+            <div>
+              <h3>العدّ التنازلي</h3>
+              <p>أضف مواعيدك المهمة أو عدّل تواريخها وأسماءها.</p>
+            </div>
+            <button class="button button--compact" id="addCountdown" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+              إضافة موعد
+            </button>
+          </div>
+          <div class="edit-list" id="countdownSettingsList"></div>
+        </section>
+
+        <section class="settings-panel" id="panel-trackers" role="tabpanel" aria-labelledby="tab-trackers" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>مسارات الدراسة</h3>
+              <p>عدّل الأسماء والأعداد، أو أضف مساراً جديداً.</p>
+            </div>
+            <button class="button button--compact" id="addTracker" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+              إضافة مسار
+            </button>
+          </div>
+          <div class="edit-list" id="trackerSettingsList"></div>
+        </section>
+
+        <section class="settings-panel" id="panel-habit" role="tabpanel" aria-labelledby="tab-habit" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>متتبع الالتزام</h3>
+              <p>خصّص عنوان المتتبع، هدفك اليومي، وتقدّمك الحالي.</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <label class="field field--wide">
+              <span>عنوان المتتبع</span>
+              <input id="habitTitleInput" type="text" maxlength="50" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>إجمالي الأيام</span>
+              <input id="habitTargetInput" type="number" min="1" max="365" inputmode="numeric">
+            </label>
+            <label class="field">
+              <span>الأيام المكتملة</span>
+              <input id="habitDoneInput" type="number" min="0" max="365" inputmode="numeric">
+            </label>
+          </div>
+
+          <div class="settings-hint">
+            <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+            <p>يُحدّث الشبكة فوراً، وتُحفظ القيمة تلقائياً. الحد الأقصى 365 يوماً.</p>
+          </div>
+
+          <div class="panel-subsection">
+            <div>
+              <h4>إعادة تعيين التقدّم</h4>
+              <p>يمسح الأيام المكتملة فقط، ويحتفظ بعنوان المتتبع وهدفه.</p>
+            </div>
+            <button class="button" id="resetHabit" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+              تصفير الأيام
+            </button>
+          </div>
+        </section>
+
+        <section class="settings-panel" id="panel-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>بياناتك</h3>
+              <p>انسخ بياناتك أو انقلها يدوياً، أو فعّل المزامنة التلقائية من قسم المزامنة.</p>
+            </div>
+          </div>
+
+          <div class="data-list">
+            <div class="data-row">
+              <span class="data-icon" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
+              <div class="data-copy">
+                <h4>تصدير نسخة احتياطية</h4>
+                <p>ملف احتياطي واحد يحتوي على كل المواعيد والمسارات والإعدادات.</p>
+              </div>
+              <button class="button button--compact" id="exportData" type="button">تصدير</button>
+            </div>
+
+            <div class="data-row">
+              <span class="data-icon" aria-hidden="true"><svg class="icon"><use href="#i-upload"></use></svg></span>
+              <div class="data-copy">
+                <h4>استيراد البيانات</h4>
+                <p>اختر ملفاً احتياطياً سابقاً لاستعادة بياناتك كاملة.</p>
+              </div>
+              <button class="button button--compact" id="importData" type="button">استيراد</button>
+            </div>
+
+            <div class="data-row">
+              <span class="data-icon" aria-hidden="true"><svg class="icon"><use href="#i-shield"></use></svg></span>
+              <div class="data-copy">
+                <h4>خصوصية كاملة</h4>
+                <p>بياناتك محفوظة على جهازك افتراضياً، ولا تُرفع إلى السحابة إلا إذا فعّلت المزامنة.</p>
+              </div>
+              <span class="data-badge">محلي افتراضياً</span>
+            </div>
+          </div>
+
+          <div class="danger-zone">
+            <div>
+              <h4>إعادة التعيين الكاملة</h4>
+              <p>حذف كل التعديلات والعودة إلى المواعيد والمسارات الافتراضية.</p>
+            </div>
+            <button class="button button--danger" id="resetAll" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+              استعادة الافتراضي
+            </button>
+          </div>
+        </section>
+
+        <section class="settings-panel" id="panel-sync" role="tabpanel" aria-labelledby="tab-sync" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>المزامنة التلقائية</h3>
+              <p>اربط أجهزتك برمز واحد، وستصل كل تعديلاتك إلى بقية الأجهزة خلال لحظات.</p>
+            </div>
+            <span class="sync-badge" id="syncBadge" data-state="off">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <span id="syncBadgeText">متوقفة</span>
+            </span>
+          </div>
+
+          <div class="sync-card">
+            <div class="sync-status" id="syncStatus" data-state="off">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <div>
+                <h4 id="syncStatusTitle">المزامنة غير مفعّلة</h4>
+                <p id="syncStatusText">بياناتك محفوظة على هذا الجهاز فقط.</p>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>رمز المزامنة</span>
+              <input class="sync-room-input" id="syncRoomInput" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="mrsd-xxxxx-xxxxx-xxxxx-xxxxx">
+            </label>
+
+            <div class="sync-actions">
+              <button class="button button--primary button--compact" id="syncToggle" type="button">تفعيل المزامنة</button>
+              <button class="button button--compact" id="syncNow" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                مزامنة الآن
+              </button>
+              <button class="button button--compact" id="syncCopy" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                نسخ الرمز
+              </button>
+              <button class="button button--compact" id="syncGenerate" type="button">رمز جديد</button>
+            </div>
+
+            <p class="sync-last" id="syncLast">لم تتم أي مزامنة بعد.</p>
+          </div>
+
+          <div class="sync-conflict" id="syncConflict" hidden>
+            <h4>تعارض في البيانات</h4>
+            <p>هذا الجهاز والسحابة يحملان بيانات مختلفة، ولم نستطع تحديد الأحدث. اختر النسخة التي نعتمدها، وسنطبّقها على كل الأجهزة.</p>
+            <div class="sync-conflict-compare">
+              <div>
+                <span>هذا الجهاز</span>
+                <strong id="syncConflictLocal">—</strong>
+              </div>
+              <div>
+                <span>السحابة</span>
+                <strong id="syncConflictRemote">—</strong>
+              </div>
+            </div>
+            <div class="sync-actions">
+              <button class="button button--primary button--compact" id="syncUseRemote" type="button">اعتماد بيانات السحابة</button>
+              <button class="button button--compact" id="syncUseLocal" type="button">الإبقاء على بيانات هذا الجهاز</button>
+            </div>
+          </div>
+
+          <details class="sync-setup" id="syncSetup">
+            <summary>إعداد Firebase (مرة واحدة)</summary>
+            <div class="sync-setup-body">
+              <p>الصق كائن <code>firebaseConfig</code> من Firebase Console، أو ضعه في ملف <code>firebase-config.js</code> قبل النشر.</p>
+              <textarea id="syncConfigInput" rows="6" dir="ltr" spellcheck="false" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  projectId: "...",
+  appId: "..."
+};'></textarea>
+              <div class="sync-actions">
+                <button class="button button--compact" id="syncSaveConfig" type="button">حفظ الإعدادات</button>
+                <a class="button button--compact" href="https://console.firebase.google.com/" target="_blank" rel="noopener">فتح Firebase</a>
+              </div>
+              <p class="sync-error" id="syncConfigError" hidden></p>
+            </div>
+          </details>
+
+          <div class="settings-hint">
+            <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+            <p>رمز المزامنة هو مفتاح بياناتك: من يحصل عليه يستطيع الوصول إليها. لا تشاركه مع غيرك، ويمكنك توليد رمز جديد في أي وقت.</p>
+          </div>
+        </section>
+      </div>
+
+      <footer class="settings-footer">
+        <span class="autosave-note"><span class="status-dot" aria-hidden="true"></span> تُحفظ التغييرات تلقائياً على هذا الجهاز</span>
+        <button class="button button--primary" id="doneSettings" type="button">تم</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="modal-layer modal-layer--confirm" id="confirmLayer" aria-hidden="true">
+    <div class="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <span class="confirm-icon" aria-hidden="true">
+        <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+      </span>
+      <h2 id="confirmTitle">تأكيد الإجراء</h2>
+      <p id="confirmMessage">هل أنت متأكد؟</p>
+      <div class="confirm-actions">
+        <button class="button" id="confirmCancel" type="button">إلغاء</button>
+        <button class="button button--primary" id="confirmAccept" type="button">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-region" aria-live="polite" aria-atomic="true">
+    <div class="toast" id="toast" hidden>
+      <span class="toast-icon" aria-hidden="true">
+        <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+      </span>
+      <span id="toastText"></span>
+    </div>
+  </div>
+
+  <input class="visually-hidden" type="file" id="importFile" accept=".json,application/json" aria-label="اختيار ملف النسخة الاحتياطية">
+
+  <script src="firebase-config.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
