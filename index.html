@@ -70,6 +70,11 @@
     <symbol id="i-upload" viewBox="0 0 24 24">
       <path d="M12 21V9M7 14l5-5 5 5M5 3h14"></path>
     </symbol>
+    <symbol id="i-image" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+      <circle cx="8.5" cy="9.5" r="1.4"></circle>
+      <path d="m4 17 5-5 4 4 2.5-2.5L20 18"></path>
+    </symbol>
     <symbol id="i-trash" viewBox="0 0 24 24">
       <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"></path>
     </symbol>
@@ -96,6 +101,11 @@
   </svg>
 
   <div class="ambient-glow" aria-hidden="true"></div>
+  <div class="custom-backdrop" id="customBackdrop" aria-hidden="true">
+    <div class="custom-backdrop__image" id="customBackdropImage"></div>
+    <div class="custom-backdrop__veil"></div>
+    <div class="custom-backdrop__glow" id="customBackdropGlow"></div>
+  </div>
 
   <header class="site-header">
     <div class="header-inner">
@@ -171,44 +181,25 @@
     </section>
 
     <section class="section habit-section" aria-labelledby="habitTitle">
-      <article class="habit-card" id="habitCard">
-        <div class="habit-top">
-          <div class="habit-copy">
-            <p class="section-index">03 <span>/</span> الالتزام</p>
-            <h2 id="habitTitle"><span id="habitTitleText">متتبع الالتزام</span> <span class="habit-target-label" id="habitTargetLabel">(90 يوم)</span></h2>
-            <p class="habit-subtitle">سلسلة صغيرة كل يوم، تُصنع منها نسخة مختلفة منك.</p>
-            <div class="habit-legend" aria-hidden="true">
-              <span><i class="legend-dot legend-dot--filled"></i> مكتمل</span>
-              <span><i class="legend-dot legend-dot--current"></i> اليوم الحالي</span>
-              <span><i class="legend-dot"></i> قادم</span>
-            </div>
-          </div>
-          <div class="habit-score">
-            <div class="habit-score-main">
-              <strong id="habitCount">0</strong>
-              <span id="habitTargetText">/ 90 يوم</span>
-            </div>
-            <span class="habit-percent" id="habitPercent">0%</span>
-          </div>
+      <div class="section-heading">
+        <div>
+          <p class="section-index">03 <span>/</span> الالتزام</p>
+          <h2 id="habitTitle">قوائم الالتزام</h2>
         </div>
+        <p class="section-note" id="habitsSummary">قائمة واحدة · 0 من 90 يوماً</p>
+      </div>
+      <div class="habits-list" id="habitsList"></div>
+    </section>
 
-        <div class="habit-board">
-          <div class="habit-grid" id="habitGrid" role="img" aria-label="لم يتم إنجاز أي يوم من أصل 90 يوماً"></div>
+    <section class="section todo-section" aria-labelledby="todoTitle">
+      <div class="section-heading">
+        <div>
+          <p class="section-index">04 <span>/</span> المهام</p>
+          <h2 id="todoTitle">قوائم المهام</h2>
         </div>
-
-        <div class="habit-footer">
-          <div class="habit-actions">
-            <button class="icon-button icon-button--large" id="habitMinus" type="button" aria-label="حذف آخر يوم مكتمل">
-              <svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg>
-            </button>
-            <button class="button button--primary button--habit" id="habitPlus" type="button">
-              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
-              <span>سجّل يوماً</span>
-            </button>
-          </div>
-          <p class="habit-message" id="habitMessage">ابدأ السلسلة اليوم — خطوة واحدة تكفي.</p>
-        </div>
-      </article>
+        <p class="section-note" id="todosSummary">0 مهام · 0 مكتملة</p>
+      </div>
+      <div class="todos-list" id="todosList"></div>
     </section>
   </main>
 
@@ -254,6 +245,8 @@
         <button class="settings-tab" id="tab-countdowns" type="button" role="tab" aria-selected="true" aria-controls="panel-countdowns" data-tab="countdowns">المواعيد</button>
         <button class="settings-tab" id="tab-trackers" type="button" role="tab" aria-selected="false" aria-controls="panel-trackers" data-tab="trackers">المسارات</button>
         <button class="settings-tab" id="tab-habit" type="button" role="tab" aria-selected="false" aria-controls="panel-habit" data-tab="habit">الالتزام</button>
+        <button class="settings-tab" id="tab-appearance" type="button" role="tab" aria-selected="false" aria-controls="panel-appearance" data-tab="appearance">المظهر</button>
+        <button class="settings-tab" id="tab-todos" type="button" role="tab" aria-selected="false" aria-controls="panel-todos" data-tab="todos">المهام</button>
         <button class="settings-tab" id="tab-data" type="button" role="tab" aria-selected="false" aria-controls="panel-data" data-tab="data">البيانات</button>
         <button class="settings-tab" id="tab-sync" type="button" role="tab" aria-selected="false" aria-controls="panel-sync" data-tab="sync">المزامنة</button>
       </div>
@@ -290,40 +283,105 @@
         <section class="settings-panel" id="panel-habit" role="tabpanel" aria-labelledby="tab-habit" hidden>
           <div class="panel-heading">
             <div>
-              <h3>متتبع الالتزام</h3>
-              <p>خصّص عنوان المتتبع، هدفك اليومي، وتقدّمك الحالي.</p>
+              <h3>قوائم الالتزام</h3>
+              <p>أضف أكثر من قائمة، واختر لكل قائمة عدد أيامها وتقدّمها.</p>
             </div>
+            <button class="button button--compact" id="addHabit" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+              إضافة قائمة
+            </button>
           </div>
 
-          <div class="form-grid">
-            <label class="field field--wide">
-              <span>عنوان المتتبع</span>
-              <input id="habitTitleInput" type="text" maxlength="50" autocomplete="off">
-            </label>
-            <label class="field">
-              <span>إجمالي الأيام</span>
-              <input id="habitTargetInput" type="number" min="1" max="365" inputmode="numeric">
-            </label>
-            <label class="field">
-              <span>الأيام المكتملة</span>
-              <input id="habitDoneInput" type="number" min="0" max="365" inputmode="numeric">
-            </label>
-          </div>
+          <div class="edit-list" id="habitSettingsList"></div>
 
           <div class="settings-hint">
             <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
-            <p>يُحدّث الشبكة فوراً، وتُحفظ القيمة تلقائياً. الحد الأقصى 365 يوماً.</p>
+            <p>كل قائمة شبكة مستقلة. غيّر عدد الأيام في أي وقت، ويُحفظ التقدّم تلقائياً. الحد الأقصى 365 يوماً.</p>
           </div>
 
           <div class="panel-subsection">
             <div>
               <h4>إعادة تعيين التقدّم</h4>
-              <p>يمسح الأيام المكتملة فقط، ويحتفظ بعنوان المتتبع وهدفه.</p>
+              <p>يمسح الأيام المكتملة من كل القوائم، ويحتفظ بأسمائها وعدد أيامها.</p>
             </div>
             <button class="button" id="resetHabit" type="button">
               <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
               تصفير الأيام
             </button>
+          </div>
+        </section>
+
+        <section class="settings-panel" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>المظهر والخلفية</h3>
+              <p>أضف صورة تختارها، وسنضبّب أطرافها ونضيف توهّجاً شعاعياً ينسجم مع ألوانها.</p>
+            </div>
+          </div>
+
+          <div class="appearance-editor">
+            <div class="appearance-preview" id="appearancePreview">
+              <div class="appearance-preview-layer" id="appearancePreviewLayer"></div>
+              <div class="appearance-preview-glow" id="appearancePreviewGlow"></div>
+              <div class="appearance-preview-empty" id="appearancePreviewEmpty">
+                <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+                <span>لا توجد صورة بعد</span>
+              </div>
+            </div>
+
+            <div class="appearance-controls">
+              <input class="visually-hidden" id="appearanceFile" type="file" accept="image/*">
+              <div class="appearance-actions">
+                <button class="button button--primary button--compact" id="appearanceUpload" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+                  إضافة صورة
+                </button>
+                <button class="button button--compact" id="appearanceRemove" type="button" disabled>
+                  <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                  إزالة
+                </button>
+              </div>
+
+              <label class="appearance-range">
+                <span>الضبابية <output id="appearanceBlurValue">30</output></span>
+                <input id="appearanceBlur" type="range" min="0" max="80" step="1" value="30">
+              </label>
+
+              <label class="appearance-range">
+                <span>قوة التوهّج <output id="appearanceGlowValue">60</output></span>
+                <input id="appearanceGlow" type="range" min="0" max="100" step="1" value="60">
+              </label>
+
+              <label class="appearance-range">
+                <span>ظهور الصورة <output id="appearanceOpacityValue">42</output></span>
+                <input id="appearanceOpacity" type="range" min="10" max="80" step="1" value="42">
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-hint">
+            <svg class="icon" aria-hidden="true"><use href="#i-image"></use></svg>
+            <p>تُضغط الصورة تلقائياً قبل حفظها، وتُحفظ مع بياناتك وتُزامن بين أجهزتك. الأطراف تُذاب بتدرّج شعاعي، والتوهّج يأخذ لون الصورة.</p>
+          </div>
+        </section>
+
+        <section class="settings-panel" id="panel-todos" role="tabpanel" aria-labelledby="tab-todos" hidden>
+          <div class="panel-heading">
+            <div>
+              <h3>المهام والمهمات الفرعية</h3>
+              <p>أضف مهامك اليومية، وفصّل كل مهمة إلى خطوات فرعية، واشرطب ما أنجزته.</p>
+            </div>
+            <button class="button button--compact" id="addTodo" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+              إضافة مهمة
+            </button>
+          </div>
+
+          <div class="edit-list" id="todoSettingsList"></div>
+
+          <div class="settings-hint">
+            <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+            <p>كل مهمة يمكن أن تحتوي على مهام فرعية غير محدودة. التقدّم يُحسب تلقائياً وتُحفظ كل التعديلات.</p>
           </div>
         </section>
 

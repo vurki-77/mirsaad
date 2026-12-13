@@ -2,10 +2,14 @@
   "use strict";
 
   const STORAGE_KEY = "marsad.v1";
-  const APP_VERSION = 1;
+  const APP_VERSION = 2;
   const MAX_COUNTDOWNS = 12;
   const MAX_TRACKERS = 30;
+  const MAX_HABITS = 12;
   const MAX_TARGET_DAYS = 365;
+  const MAX_IMAGE_CHARS = 460000;
+  const MAX_TODOS = 100;
+  const MAX_SUBTASKS = 50;
 
   const AR_MONTHS = [
     "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
@@ -51,11 +55,18 @@
         { id: "zubdat-almunsif", title: "دورة زبدة المنصف", completed: 10, total: 47 },
         { id: "muhawasab-verbal", title: "دورة المحوسب اللفظي", completed: 88, total: 340 }
       ],
-      habit: {
-        title: "متتبع الالتزام",
-        completed: 0,
-        target: 90
+      habits: [
+        { id: "habit-main", title: "متتبع الالتزام", completed: 0, target: 90 }
+      ],
+      appearance: {
+        image: null,
+        blur: 30,
+        glow: 60,
+        opacity: 42
       },
+      todos: [
+        { id: "todo-sample", title: "انتهِ من مراجعة الدروس", completed: false, createdAt: null, subtasks: [] }
+      ],
       updatedAt: null
     };
   }
@@ -145,13 +156,61 @@
       };
     });
 
-    const habitSource = input.habit && typeof input.habit === "object" ? input.habit : {};
-    const target = clampInteger(habitSource.target, 1, MAX_TARGET_DAYS, 90);
-    const habit = {
-      title: cleanTitle(habitSource.title, "متتبع الالتزام", 50),
-      completed: clampInteger(habitSource.completed, 0, target, 0),
-      target
+    const usedHabitIds = new Set();
+    const habitSource = Array.isArray(input.habits)
+      ? input.habits
+      : input.habit && typeof input.habit === "object"
+        ? [input.habit]
+        : defaults.habits;
+    let habits = habitSource.slice(0, MAX_HABITS).map((item, index) => {
+      const source = item && typeof item === "object" ? item : {};
+      const target = clampInteger(source.target, 1, MAX_TARGET_DAYS, 90);
+      return {
+        id: ensureSafeId(source.id, "habit", usedHabitIds),
+        title: cleanTitle(source.title, `قائمة التزام ${index + 1}`, 50),
+        completed: clampInteger(source.completed, 0, target, 0),
+        target
+      };
+    });
+    if (!habits.length) {
+      habits = defaults.habits.map((habit) => ({ ...habit }));
+    }
+
+    const appearanceSource = input.appearance && typeof input.appearance === "object"
+      ? input.appearance
+      : {};
+    const image = typeof appearanceSource.image === "string" &&
+      /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(appearanceSource.image) &&
+      appearanceSource.image.length <= MAX_IMAGE_CHARS * 1.2
+      ? appearanceSource.image
+      : null;
+    const appearance = {
+      image,
+      blur: clampInteger(appearanceSource.blur, 0, 80, 30),
+      glow: clampInteger(appearanceSource.glow, 0, 100, 60),
+      opacity: clampInteger(appearanceSource.opacity, 10, 80, 42)
     };
+
+    const usedTodoIds = new Set();
+    const todoSource = Array.isArray(input.todos) ? input.todos : defaults.todos;
+    const todos = todoSource.slice(0, MAX_TODOS).map((item, index) => {
+      const source = item && typeof item === "object" ? item : {};
+      const subtasks = Array.isArray(source.subtasks) ? source.subtasks : [];
+      return {
+        id: ensureSafeId(source.id, "todo", usedTodoIds),
+        title: cleanTitle(source.title, `مهمة ${index + 1}`, 100),
+        completed: Boolean(source.completed),
+        createdAt: typeof source.createdAt === "string" ? source.createdAt : null,
+        subtasks: subtasks.slice(0, MAX_SUBTASKS).map((sub, sIndex) => ({
+          id: ensureSafeId(sub && sub.id, "subtask", new Set()),
+          title: cleanTitle(sub && sub.title, `الخطوة ${sIndex + 1}`, 100),
+          completed: Boolean(sub && sub.completed)
+        }))
+      };
+    });
+    if (!todos.length) {
+      todos = defaults.todos.map((t) => ({ ...t, subtasks: t.subtasks.map((s) => ({ ...s })) }));
+    }
 
     return {
       version: APP_VERSION,
@@ -159,7 +218,9 @@
       muted: Boolean(input.muted),
       countdowns,
       trackers,
-      habit,
+      habits,
+      appearance,
+      todos,
       updatedAt: typeof input.updatedAt === "string" ? input.updatedAt : null
     };
   }
@@ -350,7 +411,9 @@
     const strip = (source) => JSON.stringify({
       countdowns: source.countdowns,
       trackers: source.trackers,
-      habit: source.habit
+      habits: source.habits,
+      appearance: source.appearance,
+      todos: source.todos
     });
     return strip(value) === strip(createDefaultState());
   }
@@ -359,7 +422,9 @@
     return JSON.stringify({
       countdowns: value.countdowns,
       trackers: value.trackers,
-      habit: value.habit
+      habits: value.habits,
+      appearance: value.appearance,
+      todos: value.todos
     });
   }
 
@@ -368,8 +433,15 @@
       .slice(0, 3)
       .map((tracker) => `${tracker.title} ${tracker.completed}/${tracker.total}`)
       .join(" · ");
-    const habit = value.habit ? `الالتزام ${value.habit.completed}/${value.habit.target}` : "";
-    return [trackerText, habit].filter(Boolean).join(" · ") || "بيانات افتراضية";
+    const habitText = (value.habits || [])
+      .slice(0, 3)
+      .map((habit) => `${habit.title} ${habit.completed}/${habit.target}`)
+      .join(" · ");
+    const todoText = (value.todos || [])
+      .slice(0, 3)
+      .map((todo) => `${todo.title} ${todo.completed ? "✓" : "○"}`)
+      .join(" · ");
+    return [trackerText, habitText, todoText].filter(Boolean).join(" · ") || "بيانات افتراضية";
   }
 
   function markRoomResolved() {
@@ -647,6 +719,7 @@
     }
 
     applyTheme(state.theme);
+    applyAppearance();
     updateSoundUI();
     renderEverything();
 
@@ -1047,16 +1120,8 @@
     countdownsGrid: $("#countdownsGrid"),
     trackersGrid: $("#trackersGrid"),
     trackersSummary: $("#trackersSummary"),
-    habitCard: $("#habitCard"),
-    habitTitleText: $("#habitTitleText"),
-    habitTargetLabel: $("#habitTargetLabel"),
-    habitCount: $("#habitCount"),
-    habitTargetText: $("#habitTargetText"),
-    habitPercent: $("#habitPercent"),
-    habitGrid: $("#habitGrid"),
-    habitMessage: $("#habitMessage"),
-    habitPlus: $("#habitPlus"),
-    habitMinus: $("#habitMinus"),
+    habitsList: $("#habitsList"),
+    habitsSummary: $("#habitsSummary"),
     themeToggle: $("#themeToggle"),
     soundToggle: $("#soundToggle"),
     openSettings: $("#openSettings"),
@@ -1070,10 +1135,29 @@
     trackerSettingsList: $("#trackerSettingsList"),
     addCountdown: $("#addCountdown"),
     addTracker: $("#addTracker"),
-    habitTitleInput: $("#habitTitleInput"),
-    habitTargetInput: $("#habitTargetInput"),
-    habitDoneInput: $("#habitDoneInput"),
+    habitSettingsList: $("#habitSettingsList"),
+    addHabit: $("#addHabit"),
     resetHabit: $("#resetHabit"),
+    todosList: $("#todosList"),
+    todosSummary: $("#todosSummary"),
+    todoSettingsList: $("#todoSettingsList"),
+    addTodo: $("#addTodo"),
+    appearanceFile: $("#appearanceFile"),
+    appearanceUpload: $("#appearanceUpload"),
+    appearanceRemove: $("#appearanceRemove"),
+    appearancePreview: $("#appearancePreview"),
+    appearancePreviewLayer: $("#appearancePreviewLayer"),
+    appearancePreviewGlow: $("#appearancePreviewGlow"),
+    appearancePreviewEmpty: $("#appearancePreviewEmpty"),
+    appearanceBlur: $("#appearanceBlur"),
+    appearanceBlurValue: $("#appearanceBlurValue"),
+    appearanceGlow: $("#appearanceGlow"),
+    appearanceGlowValue: $("#appearanceGlowValue"),
+    appearanceOpacity: $("#appearanceOpacity"),
+    appearanceOpacityValue: $("#appearanceOpacityValue"),
+    backdrop: $("#customBackdrop"),
+    backdropImage: $("#customBackdropImage"),
+    backdropGlow: $("#customBackdropGlow"),
     exportData: $("#exportData"),
     importData: $("#importData"),
     importFile: $("#importFile"),
@@ -1287,6 +1371,204 @@
     );
   }
 
+  let appearanceTintToken = 0;
+
+  function extractImageTint(dataUrl) {
+    return new Promise((resolve) => {
+      if (!dataUrl) {
+        resolve(null);
+        return;
+      }
+      const image = new Image();
+      image.onload = () => {
+        try {
+          const size = 28;
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          context.drawImage(image, 0, 0, size, size);
+          const pixels = context.getImageData(0, 0, size, size).data;
+          let r = 0;
+          let g = 0;
+          let b = 0;
+          let count = 0;
+          for (let index = 0; index < pixels.length; index += 4) {
+            if (pixels[index + 3] < 40) continue;
+            r += pixels[index];
+            g += pixels[index + 1];
+            b += pixels[index + 2];
+            count += 1;
+          }
+          if (!count) {
+            resolve(null);
+            return;
+          }
+          r /= count;
+          g /= count;
+          b /= count;
+          // نرفع الإضاءة قليلاً كي يظهر التوهج خلف الواجهة الداكنة.
+          const peak = Math.max(r, g, b, 1);
+          const boost = clamp(215 / peak, 1, 2.8);
+          resolve(`rgb(${Math.round(clamp(r * boost, 0, 255))} ${Math.round(clamp(g * boost, 0, 255))} ${Math.round(clamp(b * boost, 0, 255))})`);
+        } catch (error) {
+          resolve(null);
+        }
+      };
+      image.onerror = () => resolve(null);
+      image.src = dataUrl;
+    });
+  }
+
+  function paintAppearance(layer, glow, empty, image, blur, opacity, glowIntensity, tint) {
+    if (layer) {
+      layer.style.backgroundImage = image ? `url("${image}")` : "none";
+      layer.style.setProperty("--bg-blur", `${blur}px`);
+      layer.style.setProperty("--bg-opacity", String(opacity / 100));
+    }
+    if (glow) {
+      glow.style.setProperty("--bg-glow", String(glowIntensity / 100));
+      glow.style.setProperty("--bg-glow-color", tint || "rgba(255, 255, 255, 0.24)");
+    }
+    if (empty) empty.hidden = Boolean(image);
+  }
+
+  function applyAppearance() {
+    const appearance = state.appearance || {};
+    const image = appearance.image || null;
+    const blur = clampInteger(appearance.blur, 0, 80, 30);
+    const glow = clampInteger(appearance.glow, 0, 100, 60);
+    const opacity = clampInteger(appearance.opacity, 10, 80, 42);
+
+    dom.html.classList.toggle("has-custom-bg", Boolean(image));
+
+    const token = ++appearanceTintToken;
+    paintAppearance(dom.backdropImage, dom.backdropGlow, null, image, blur, opacity, glow, null);
+    paintAppearance(
+      dom.appearancePreviewLayer,
+      dom.appearancePreviewGlow,
+      dom.appearancePreviewEmpty,
+      image,
+      blur,
+      opacity,
+      glow,
+      null
+    );
+
+    if (!image) {
+      if (dom.appearanceRemove) dom.appearanceRemove.disabled = true;
+      [dom.appearanceBlur, dom.appearanceGlow, dom.appearanceOpacity].forEach((input) => {
+        if (input) input.disabled = true;
+      });
+      return;
+    }
+
+    if (dom.appearanceRemove) dom.appearanceRemove.disabled = false;
+    [dom.appearanceBlur, dom.appearanceGlow, dom.appearanceOpacity].forEach((input) => {
+      if (input) input.disabled = false;
+    });
+
+    extractImageTint(image).then((tint) => {
+      if (!tint || token !== appearanceTintToken || state.appearance.image !== image) return;
+      if (dom.backdropGlow) dom.backdropGlow.style.setProperty("--bg-glow-color", tint);
+      if (dom.appearancePreviewGlow) dom.appearancePreviewGlow.style.setProperty("--bg-glow-color", tint);
+    });
+  }
+
+  function renderAppearanceControls() {
+    const appearance = state.appearance || {};
+    if (dom.appearanceBlur) dom.appearanceBlur.value = String(appearance.blur ?? 30);
+    if (dom.appearanceGlow) dom.appearanceGlow.value = String(appearance.glow ?? 60);
+    if (dom.appearanceOpacity) dom.appearanceOpacity.value = String(appearance.opacity ?? 42);
+    if (dom.appearanceBlurValue) dom.appearanceBlurValue.textContent = String(appearance.blur ?? 30);
+    if (dom.appearanceGlowValue) dom.appearanceGlowValue.textContent = String(appearance.glow ?? 60);
+    if (dom.appearanceOpacityValue) dom.appearanceOpacityValue.textContent = String(appearance.opacity ?? 42);
+    applyAppearance();
+  }
+
+  function loadImageFile(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(image);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("تعذّر قراءة الصورة"));
+      };
+      image.src = url;
+    });
+  }
+
+  async function compressImageFile(file) {
+    if (!file.type.startsWith("image/")) throw new Error("الملف ليس صورة");
+    if (file.size > 25 * 1024 * 1024) throw new Error("الصورة كبيرة جداً");
+
+    const image = await loadImageFile(file);
+    const naturalWidth = image.naturalWidth || image.width;
+    const naturalHeight = image.naturalHeight || image.height;
+    if (!naturalWidth || !naturalHeight) throw new Error("أبعاد الصورة غير صالحة");
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    let scale = Math.min(1, 1500 / Math.max(naturalWidth, naturalHeight));
+    let dataUrl = "";
+
+    for (let attempt = 0; attempt < 7; attempt += 1) {
+      const width = Math.max(240, Math.round(naturalWidth * scale));
+      const height = Math.max(240, Math.round(naturalHeight * scale));
+      canvas.width = width;
+      canvas.height = height;
+      context.fillStyle = "#080808";
+      context.fillRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      const quality = Math.max(0.5, 0.82 - attempt * 0.06);
+      dataUrl = canvas.toDataURL("image/jpeg", quality);
+      if (dataUrl.length <= MAX_IMAGE_CHARS) return dataUrl;
+      scale *= 0.82;
+    }
+
+    throw new Error("تعذّر ضغط الصورة بما يكفي");
+  }
+
+  async function handleAppearanceFile(file) {
+    if (!file) return;
+    const previousText = dom.appearanceUpload ? dom.appearanceUpload.innerHTML : "";
+    if (dom.appearanceUpload) {
+      dom.appearanceUpload.disabled = true;
+      dom.appearanceUpload.textContent = "جارٍ تجهيز الصورة…";
+    }
+
+    try {
+      const dataUrl = await compressImageFile(file);
+      state.appearance.image = dataUrl;
+      saveState();
+      renderAppearanceControls();
+      showToast("أُضيفت صورة الخلفية. جرّب تعديل الضبابية والتوهج.");
+    } catch (error) {
+      console.warn("تعذّر تجهيز صورة الخلفية.", error);
+      showToast(error && error.message === "الصورة كبيرة جداً"
+        ? "حجم الصورة كبير جداً. اختر صورة أصغر."
+        : "تعذّر تجهيز الصورة. جرّب صورة بصيغة JPG أو PNG.");
+    } finally {
+      if (dom.appearanceFile) dom.appearanceFile.value = "";
+      if (dom.appearanceUpload) {
+        dom.appearanceUpload.disabled = false;
+        dom.appearanceUpload.innerHTML = previousText || `${icon("upload")} إضافة صورة`;
+      }
+    }
+  }
+
+  function removeAppearanceImage() {
+    if (!state.appearance.image) return;
+    state.appearance.image = null;
+    saveState();
+    renderAppearanceControls();
+    showToast("أُزيلت صورة الخلفية.");
+  }
+
   function updateSoundUI() {
     dom.soundToggle.dataset.muted = state.muted ? "true" : "false";
     dom.soundToggle.setAttribute("aria-pressed", state.muted ? "true" : "false");
@@ -1449,9 +1731,7 @@
   function openSettings(tabName = "countdowns") {
     lastSettingsFocus = document.activeElement;
     setSettingsTab(tabName);
-    renderCountdownSettings();
-    renderTrackerSettings();
-    syncHabitSettings();
+    renderSettingsLists();
     dom.settingsLayer.classList.add("is-open");
     dom.settingsLayer.setAttribute("aria-hidden", "false");
     dom.openSettings.setAttribute("aria-expanded", "true");
@@ -1719,36 +1999,169 @@
     updateTrackersSummary();
   }
 
-  function renderHabitGrid() {
-    const { target } = state.habit;
-    dom.habitGrid.innerHTML = Array.from({ length: target }, (_, index) =>
-      `<span class="day-node" aria-hidden="true" title="اليوم ${index + 1}"></span>`
-    ).join("");
-    updateHabitDisplay(null, false);
+  function habitColumns(target) {
+    const maxColumns = window.innerWidth <= 760 ? 10 : window.innerWidth <= 1024 ? 15 : 18;
+    let preferred = 18;
+    if (target <= 7) preferred = Math.max(1, target);
+    else if (target <= 14) preferred = 7;
+    else if (target <= 35) preferred = 10;
+    else if (target <= 70) preferred = 12;
+    return Math.min(preferred, maxColumns);
   }
 
-  function updateHabitDisplay(previousCount = null, animate = false) {
-    const { completed, target } = state.habit;
-    const nodes = $$(".day-node", dom.habitGrid);
-    const progress = percentageOf(completed, target);
+  function habitMessageFor(completed, target) {
     const remaining = Math.max(0, target - completed);
-    const complete = remaining === 0;
+    if (remaining === 0) return "اكتملت القائمة بالكامل. إنجاز يستحق أن تتوقف عنده.";
+    if (completed === 0) return "ابدأ السلسلة اليوم — خطوة واحدة تكفي.";
+    if (remaining <= 5) return `تبقّى ${arabicStreak(remaining)} فقط. أنت قريب.`;
+    return `متبقٍ ${arabicStreak(remaining)} لإكمال القائمة.`;
+  }
 
-    dom.habitTitleText.textContent = state.habit.title;
-    dom.habitTargetLabel.textContent = `(${target} يوم)`;
-    dom.habitCount.textContent = String(completed);
-    dom.habitTargetText.textContent = `/ ${target} يوم`;
-    dom.habitPercent.textContent = formatPercent(progress);
-    dom.habitPlus.disabled = complete;
-    dom.habitMinus.disabled = completed <= 0;
-    dom.habitCard.classList.toggle("is-complete", complete);
+  function habitCardMarkup(habit, index) {
+    const { completed, target } = habit;
+    const progress = percentageOf(completed, target);
+    const complete = completed >= target;
+    const columns = habitColumns(target);
+    const gridMax = Math.min(1080, columns * 58);
+    const nodes = Array.from({ length: target }, (_, nodeIndex) => {
+      const filled = nodeIndex < completed;
+      const current = nodeIndex === completed && !complete;
+      const title = filled
+        ? `اليوم ${nodeIndex + 1} — مكتمل`
+        : current
+          ? `اليوم ${nodeIndex + 1} — اليوم الحالي`
+          : `اليوم ${nodeIndex + 1} — قادم`;
+      return `<span class="day-node${filled ? " is-filled" : ""}${current ? " is-current" : ""}" aria-hidden="true" title="${title}"></span>`;
+    }).join("");
 
-    dom.habitGrid.setAttribute(
-      "aria-label",
-      completed === 0
-        ? `لم يتم إنجاز أي يوم من أصل ${target} يوماً`
-        : `تم إنجاز ${completed} من ${target} يوماً`
-    );
+    return `
+      <article class="habit-card${complete ? " is-complete" : ""}" data-habit-id="${habit.id}">
+        <div class="habit-top">
+          <div class="habit-copy">
+            <p class="section-index habit-index">قائمة ${pad2(index + 1)}</p>
+            <h3 class="habit-card-title">
+              <span data-role="habit-title">${escapeHTML(habit.title)}</span>
+              <span class="habit-target-label" data-role="habit-target-label">(${target} يوم)</span>
+            </h3>
+            <p class="habit-subtitle">سلسلة صغيرة كل يوم، تُصنع منها نسخة مختلفة منك.</p>
+            <div class="habit-legend" aria-hidden="true">
+              <span><i class="legend-dot legend-dot--filled"></i> مكتمل</span>
+              <span><i class="legend-dot legend-dot--current"></i> اليوم الحالي</span>
+              <span><i class="legend-dot"></i> قادم</span>
+            </div>
+          </div>
+          <div class="habit-score">
+            <div class="habit-score-main">
+              <strong data-role="habit-count">${completed}</strong>
+              <span data-role="habit-target-text">/ ${target} يوم</span>
+            </div>
+            <span class="habit-percent" data-role="habit-percent">${formatPercent(progress)}</span>
+          </div>
+        </div>
+
+        <div class="habit-board">
+          <div class="habit-grid" data-role="habit-grid" role="img"
+            aria-label="${completed === 0 ? `لم يتم إنجاز أي يوم من أصل ${target} يوماً` : `تم إنجاز ${completed} من ${target} يوماً`}"
+            style="grid-template-columns:repeat(${columns}, minmax(0, 1fr));max-width:${gridMax}px">
+            ${nodes}
+          </div>
+        </div>
+
+        <div class="habit-footer">
+          <div class="habit-actions">
+            <button class="icon-button icon-button--large" type="button" data-action="habit-decrement" aria-label="حذف آخر يوم مكتمل من ${escapeHTML(habit.title)}"${completed <= 0 ? " disabled" : ""}>
+              ${icon("minus")}
+            </button>
+            <button class="button button--primary button--habit" type="button" data-action="habit-increment"${complete ? " disabled" : ""}>
+              ${icon("plus")}
+              <span>سجّل يوماً</span>
+            </button>
+          </div>
+          <p class="habit-message" data-role="habit-message">${habitMessageFor(completed, target)}</p>
+        </div>
+      </article>
+    `;
+  }
+
+  function updateHabitsSummary() {
+    if (!dom.habitsSummary) return;
+    const totalCompleted = state.habits.reduce((sum, habit) => sum + habit.completed, 0);
+    const totalTarget = state.habits.reduce((sum, habit) => sum + habit.target, 0);
+    const countLabel = state.habits.length === 1
+      ? "قائمة واحدة"
+      : state.habits.length === 2
+        ? "قائمتان"
+        : `${state.habits.length} قوائم`;
+    dom.habitsSummary.textContent = `${countLabel} · ${totalCompleted} من ${totalTarget} يوماً`;
+  }
+
+  function renderHabits() {
+    if (!dom.habitsList) return;
+    updateHabitsSummary();
+
+    if (!state.habits.length) {
+      dom.habitsList.innerHTML = `
+        <div class="empty-state">
+          ${icon("plus")}
+          <h3>لا قوائم التزام بعد</h3>
+          <p>أضف قائمة، وحدد عدد أيامها، وابدأ سلسلتك الأولى.</p>
+          <button class="button button--primary" type="button" data-action="empty-add-habit">إضافة قائمة</button>
+        </div>
+      `;
+      return;
+    }
+
+    dom.habitsList.innerHTML = state.habits.map(habitCardMarkup).join("");
+  }
+
+  function updateHabitCard(habitId, previousCount = null, animate = false) {
+    const habit = state.habits.find((item) => item.id === habitId);
+    const card = $$(".habit-card", dom.habitsList).find((element) => element.dataset.habitId === habitId);
+    if (!habit || !card) {
+      renderHabits();
+      return;
+    }
+
+    const { completed, target } = habit;
+    const progress = percentageOf(completed, target);
+    const complete = completed >= target;
+    const grid = $('[data-role="habit-grid"]', card);
+    const nodes = grid ? $$(".day-node", grid) : [];
+
+    const title = $('[data-role="habit-title"]', card);
+    const targetLabel = $('[data-role="habit-target-label"]', card);
+    const count = $('[data-role="habit-count"]', card);
+    const targetText = $('[data-role="habit-target-text"]', card);
+    const percent = $('[data-role="habit-percent"]', card);
+    const message = $('[data-role="habit-message"]', card);
+    const increment = $('[data-action="habit-increment"]', card);
+    const decrement = $('[data-action="habit-decrement"]', card);
+
+    if (title) title.textContent = habit.title;
+    if (targetLabel) targetLabel.textContent = `(${target} يوم)`;
+    if (count) {
+      count.textContent = String(completed);
+      if (animate) {
+        count.classList.remove("is-bumping");
+        void count.offsetWidth;
+        count.classList.add("is-bumping");
+      }
+    }
+    if (targetText) targetText.textContent = `/ ${target} يوم`;
+    if (percent) percent.textContent = formatPercent(progress);
+    if (message) message.textContent = habitMessageFor(completed, target);
+    if (increment) increment.disabled = complete;
+    if (decrement) decrement.disabled = completed <= 0;
+    card.classList.toggle("is-complete", complete);
+
+    if (grid) {
+      grid.setAttribute(
+        "aria-label",
+        completed === 0
+          ? `لم يتم إنجاز أي يوم من أصل ${target} يوماً`
+          : `تم إنجاز ${completed} من ${target} يوماً`
+      );
+    }
 
     nodes.forEach((node, index) => {
       const filled = index < completed;
@@ -1767,26 +2180,334 @@
       setTimeout(() => newest.classList.remove("is-fresh"), 620);
     }
 
-    if (animate) {
-      dom.habitCount.classList.remove("is-bumping");
-      void dom.habitCount.offsetWidth;
-      dom.habitCount.classList.add("is-bumping");
-    }
-
-    if (complete) {
-      dom.habitMessage.textContent = "اكتمل المسار بالكامل. إنجاز يستحق أن تتوقف عنده.";
-    } else if (completed === 0) {
-      dom.habitMessage.textContent = "ابدأ السلسلة اليوم — خطوة واحدة تكفي.";
-    } else if (remaining <= 5) {
-      dom.habitMessage.textContent = `تبقّى ${arabicStreak(remaining)} فقط. أنت قريب.`;
-    } else {
-      dom.habitMessage.textContent = `متبقٍ ${arabicStreak(remaining)} لإكمال المسار.`;
-    }
+    updateHabitsSummary();
   }
 
-  function renderHabit() {
-    dom.habitTitleText.textContent = state.habit.title;
-    renderHabitGrid();
+  function addHabit() {
+    if (state.habits.length >= MAX_HABITS) {
+      showToast("وصلت إلى الحد الأقصى لعدد قوائم الالتزام.");
+      return;
+    }
+
+    const habit = {
+      id: makeId("habit"),
+      title: "قائمة التزام جديدة",
+      completed: 0,
+      target: 30
+    };
+    state.habits.push(habit);
+    saveState();
+    renderHabits();
+    renderHabitSettings();
+    requestAnimationFrame(() => {
+      const input = dom.habitSettingsList.querySelector(`[data-id="${habit.id}"] [data-field="title"]`);
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+    showToast("أُضيفت قائمة التزام. حدّد اسمها وعدد أيامها.");
+  }
+
+  function renderHabitSettings() {
+    if (!state.habits.length) {
+      dom.habitSettingsList.innerHTML = `
+        <p class="edit-empty">لا توجد قوائم التزام حالياً. أضف قائمة لتبدأ سلسلتك.</p>
+      `;
+      return;
+    }
+
+    dom.habitSettingsList.innerHTML = state.habits.map((habit) => `
+      <div class="edit-row edit-row--habit" data-id="${habit.id}">
+        <label class="field">
+          <span>اسم القائمة</span>
+          <input type="text" data-field="title" value="${escapeHTML(habit.title)}" maxlength="50" autocomplete="off">
+        </label>
+        <label class="field">
+          <span>عدد الأيام</span>
+          <input type="number" data-field="target" value="${habit.target}" min="1" max="${MAX_TARGET_DAYS}" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span>المكتمل</span>
+          <input type="number" data-field="completed" value="${habit.completed}" min="0" max="${habit.target}" inputmode="numeric">
+        </label>
+        <button class="icon-button edit-delete" type="button" data-action="delete-habit"
+          aria-label="حذف ${escapeHTML(habit.title)}"${state.habits.length <= 1 ? " disabled" : ""}>
+          ${icon("trash")}
+        </button>
+      </div>
+    `).join("");
+  }
+
+  function deleteHabit(habitId) {
+    const habit = state.habits.find((item) => item.id === habitId);
+    if (!habit) return;
+    if (state.habits.length <= 1) {
+      showToast("أبقِ قائمة واحدة على الأقل.");
+      return;
+    }
+    state.habits = state.habits.filter((item) => item.id !== habitId);
+    saveState();
+    renderHabits();
+    renderHabitSettings();
+    showToast(`حُذفت «${habit.title}».`);
+  }
+
+  // ── قائمة المهام (To-Do) مع المهمات الفرعية ──────────────────────────────
+
+  function addTodo() {
+    if (state.todos.length >= MAX_TODOS) {
+      showToast("وصلت إلى الحد الأقصى لعدد المهام.");
+      return;
+    }
+
+    const todo = {
+      id: makeId("todo"),
+      title: "مهمة جديدة",
+      completed: false,
+      createdAt: new Date().toISOString(),
+      subtasks: []
+    };
+    state.todos.push(todo);
+    saveState();
+    renderTodos();
+    renderTodoSettings();
+    requestAnimationFrame(() => {
+      const input = dom.todoSettingsList.querySelector(`[data-id="${todo.id}"] [data-field="title"]`);
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+    showToast("أُضيفت مهمة جديدة. يمكنك إضافة خطوات فرعية لها.");
+  }
+
+  function todoProgress(todo) {
+    const total = 1 + (todo.subtasks || []).length;
+    const done = (todo.completed ? 1 : 0) + (todo.subtasks || []).filter((s) => s.completed).length;
+    return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
+  }
+
+  function renderTodos() {
+    if (!dom.todosList) return;
+
+    const completedCount = state.todos.filter((t) => t.completed).length;
+    dom.todosSummary.textContent = `${state.todos.length} مهمة · ${completedCount} مكتملة`;
+
+    if (!state.todos.length) {
+      dom.todosList.innerHTML = `
+        <div class="empty-state">
+          ${icon("plus")}
+          <h3>لا مهام بعد</h3>
+          <p>أضف مهمة من الإعدادات أو من الزر أدناه، وابدأ بتسجيل الإنجاز.</p>
+          <button class="button button--primary" type="button" data-action="empty-add-todo">إضافة مهمة</button>
+        </div>
+      `;
+      return;
+    }
+
+    dom.todosList.innerHTML = state.todos.map((todo) => {
+      const { total, done, percent } = todoProgress(todo);
+      const subtasksHtml = (todo.subtasks || []).map((sub) => `
+        <div class="subtask-row" data-todo-id="${todo.id}" data-sub-id="${sub.id}">
+          <button class="icon-button subtask-toggle" type="button"
+            data-action="toggle-subtask"
+            aria-label="${sub.completed ? "إلغاء إنجاز الخطوة الفرعية" : "إنجاز الخطوة الفرعية"} ${escapeHTML(sub.title)}"
+            ${todo.completed ? "disabled" : ""}>
+            ${icon(sub.completed ? "check" : "minus")}
+          </button>
+          <span class="subtask-title${sub.completed ? " subtask-title--done" : ""}" data-field="subtitle">${escapeHTML(sub.title)}</span>
+          <button class="icon-button subtask-delete" type="button" data-action="delete-subtask"
+            aria-label="حذف الخطوة الفرعية ${escapeHTML(sub.title)}">${icon("trash")}</button>
+        </div>
+      `).join("");
+
+      return `
+        <article class="todo-card${todo.completed ? " is-complete" : ""}" data-todo-id="${todo.id}">
+          <div class="todo-head">
+            <button class="icon-button todo-toggle" type="button" data-action="toggle-todo"
+              aria-label="${todo.completed ? "إلغاء إنجاز المهمة" : "إنجاز المهمة"} ${escapeHTML(todo.title)}"
+              ${todo.completed ? "aria-pressed=\"true\"" : ""}>
+              ${icon(todo.completed ? "check" : "minus")}
+            </button>
+            <div class="todo-copy">
+              <h3 class="todo-title" data-field="title">${escapeHTML(todo.title)}</h3>
+              <div class="todo-progress">
+                <div class="todo-progress-bar" style="width:${percent}%"></div>
+              </div>
+              <span class="todo-percent">${percent}%</span>
+            </div>
+            <button class="icon-button todo-delete" type="button" data-action="delete-todo"
+              aria-label="حذف المهمة ${escapeHTML(todo.title)}">${icon("trash")}</button>
+          </div>
+
+          <div class="todo-subtasks">
+            ${subtasksHtml}
+            ${!todo.completed ? `
+              <div class="subtask-add">
+                <input class="subtask-input" type="text" data-field="newsub" placeholder="أضف خطوة فرعية…" maxlength="100">
+                <button class="icon-button subtask-add-btn" type="button" data-action="add-subtask">${icon("plus")}</button>
+              </div>
+            ` : ""}
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function updateTodoCard(todoId) {
+    const todo = state.todos.find((item) => item.id === todoId);
+    const card = $$(".todo-card", dom.todosList).find((el) => el.dataset.todoId === todoId);
+    if (!todo || !card) {
+      renderTodos();
+      return;
+    }
+
+    const { total, done, percent } = todoProgress(todo);
+    const toggle = $('[data-action="toggle-todo"]', card);
+    const title = $('[data-field="title"]', card);
+    const bar = $('.todo-progress-bar', card);
+    const pct = $('.todo-percent', card);
+    const subtasksContainer = $('.todo-subtasks', card);
+
+    if (toggle) toggle.innerHTML = icon(todo.completed ? "check" : "minus");
+    if (title) title.textContent = todo.title;
+    if (bar) bar.style.width = `${percent}%`;
+    if (pct) pct.textContent = `${percent}%`;
+    card.classList.toggle("is-complete", todo.completed);
+
+    const subtasksHtml = (todo.subtasks || []).map((sub) => `
+      <div class="subtask-row" data-todo-id="${todo.id}" data-sub-id="${sub.id}">
+        <button class="icon-button subtask-toggle" type="button"
+          data-action="toggle-subtask"
+          aria-label="${sub.completed ? "إلغاء إنجاز الخطوة الفرعية" : "إنجاز الخطوة الفرعية"} ${escapeHTML(sub.title)}"
+          ${todo.completed ? "disabled" : ""}>
+          ${icon(sub.completed ? "check" : "minus")}
+        </button>
+        <span class="subtask-title${sub.completed ? " subtask-title--done" : ""}" data-field="subtitle">${escapeHTML(sub.title)}</span>
+        <button class="icon-button subtask-delete" type="button" data-action="delete-subtask"
+          aria-label="حذف الخطوة الفرعية ${escapeHTML(sub.title)}">${icon("trash")}</button>
+      </div>
+    `).join("");
+
+    subtasksContainer.innerHTML = subtasksHtml + (!todo.completed ? `
+      <div class="subtask-add">
+        <input class="subtask-input" type="text" data-field="newsub" placeholder="أضف خطوة فرعية…" maxlength="100">
+        <button class="icon-button subtask-add-btn" type="button" data-action="add-subtask">${icon("plus")}</button>
+      </div>
+    ` : "");
+
+    dom.todosSummary.textContent = `${state.todos.length} مهمة · ${state.todos.filter((t) => t.completed).length} مكتملة`;
+  }
+
+  function renderTodoSettings() {
+    if (!dom.todoSettingsList) return;
+
+    if (!state.todos.length) {
+      dom.todoSettingsList.innerHTML = `
+        <p class="edit-empty">لا توجد مهام حالياً. أضف مهمة لتبدأ.</p>
+      `;
+      return;
+    }
+
+    dom.todoSettingsList.innerHTML = state.todos.map((todo) => {
+      const subtasksHtml = (todo.subtasks || []).map((sub) => `
+        <div class="subtask-row edit-subtask" data-todo-id="${todo.id}" data-sub-id="${sub.id}">
+          <span class="subtask-done-indicator">${sub.completed ? "✓" : "○"}</span>
+          <label class="field field--wide">
+            <span>الخطوة الفرعية</span>
+            <input type="text" data-field="subtitle" value="${escapeHTML(sub.title)}" maxlength="100" autocomplete="off">
+          </label>
+          <button class="icon-button subtask-delete" type="button" data-action="delete-subtask"
+            aria-label="حذف الخطوة الفرعية ${escapeHTML(sub.title)}">${icon("trash")}</button>
+        </div>
+      `).join("");
+
+      return `
+        <div class="edit-row edit-row--todo" data-id="${todo.id}">
+          <label class="field field--wide">
+            <span>عنوان المهمة</span>
+            <input type="text" data-field="title" value="${escapeHTML(todo.title)}" maxlength="100" autocomplete="off">
+          </label>
+          <div class="todo-setting-row">
+            <button class="icon-button todo-setting-toggle" type="button" data-action="toggle-todo-setting"
+              aria-label="${todo.completed ? "إلغاء إنجاز" : "إنجاز"} المهمة ${escapeHTML(todo.title)}">
+              ${icon(todo.completed ? "check" : "minus")}
+            </button>
+            <button class="icon-button todo-delete-setting" type="button" data-action="delete-todo"
+              aria-label="حذف المهمة ${escapeHTML(todo.title)}">${icon("trash")}</button>
+          </div>
+          <div class="subtasks-editor">
+            <div class="subtasks-header">
+              <span>المهام الفرعية</span>
+              <button class="icon-button subtask-add-setting" type="button" data-action="add-subtask-setting">${icon("plus")}</button>
+            </div>
+            ${subtasksHtml}
+            <div class="subtask-add-setting-row">
+              <input class="subtask-input" type="text" data-field="newsub-setting" placeholder="أضف خطوة فرعية…" maxlength="100">
+              <button class="icon-button subtask-add-setting-btn" type="button" data-action="add-subtask-setting">${icon("plus")}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function deleteTodo(todoId) {
+    const todo = state.todos.find((item) => item.id === todoId);
+    if (!todo) return;
+    state.todos = state.todos.filter((item) => item.id !== todoId);
+    saveState();
+    renderTodos();
+    renderTodoSettings();
+    showToast(`حُذفت «${todo.title}».`);
+  }
+
+  function addSubtask(todoId, title) {
+    const todo = state.todos.find((item) => item.id === todoId);
+    if (!todo) return;
+    if (!title || !title.trim()) return;
+    if ((todo.subtasks || []).length >= MAX_SUBTASKS) {
+      showToast("وصلت إلى الحد الأقصى للخطوات الفرعية لهذه المهمة.");
+      return;
+    }
+    todo.subtasks.push({
+      id: makeId("subtask"),
+      title: title.trim(),
+      completed: false
+    });
+    saveState();
+    renderTodos();
+    renderTodoSettings();
+  }
+
+  function deleteSubtask(todoId, subId) {
+    const todo = state.todos.find((item) => item.id === todoId);
+    if (!todo) return;
+    todo.subtasks = (todo.subtasks || []).filter((s) => s.id !== subId);
+    saveState();
+    renderTodos();
+    renderTodoSettings();
+  }
+
+  function toggleTodo(todoId) {
+    const todo = state.todos.find((item) => item.id === todoId);
+    if (!todo) return;
+    todo.completed = !todo.completed;
+    saveState();
+    renderTodos();
+    renderTodoSettings();
+  }
+
+  function toggleSubtask(todoId, subId) {
+    const todo = state.todos.find((item) => item.id === todoId);
+    if (!todo) return;
+    const sub = (todo.subtasks || []).find((s) => s.id === subId);
+    if (!sub) return;
+    sub.completed = !sub.completed;
+    saveState();
+    renderTodos();
+    renderTodoSettings();
   }
 
   function addTracker() {
@@ -1894,17 +2615,12 @@
     `).join("");
   }
 
-  function syncHabitSettings() {
-    dom.habitTitleInput.value = state.habit.title;
-    dom.habitTargetInput.value = String(state.habit.target);
-    dom.habitDoneInput.value = String(state.habit.completed);
-    dom.habitDoneInput.max = String(state.habit.target);
-  }
-
   function renderSettingsLists() {
     renderCountdownSettings();
     renderTrackerSettings();
-    syncHabitSettings();
+    renderHabitSettings();
+    renderTodoSettings();
+    renderAppearanceControls();
   }
 
   function deleteCountdown(countdownId) {
@@ -1931,7 +2647,8 @@
     dom.currentDate.textContent = formatCurrentDate(new Date());
     renderCountdowns();
     renderTrackers();
-    renderHabit();
+    renderHabits();
+    renderTodos();
   }
 
   function exportData() {
@@ -1970,14 +2687,14 @@
       const parsed = JSON.parse(text);
       const candidate = parsed && typeof parsed === "object" && parsed.data ? parsed.data : parsed;
       const looksLikeMarsad = candidate && typeof candidate === "object" &&
-        ["countdowns", "trackers", "habit"].some((key) => key in candidate);
+        ["countdowns", "trackers", "habit", "habits", "appearance"].some((key) => key in candidate);
 
       if (!looksLikeMarsad) throw new Error("نسخة غير معروفة");
 
       const importedState = normalizeState(candidate);
       const accepted = await showConfirm({
         title: "استيراد نسخة احتياطية؟",
-        message: "سيتم استبدال جميع بياناتك الحالية بالمواعيد والمسارات الموجودة في الملف. لا يمكن التراجع بعد المتابعة.",
+        message: "سيتم استبدال جميع بياناتك الحالية بالمواعيد والمسارات وقوائم الالتزام والمظهر الموجود في الملف. لا يمكن التراجع بعد المتابعة.",
         acceptText: "استيراد واستبدال",
         cancelText: "إلغاء"
       });
@@ -1985,6 +2702,7 @@
 
       state = importedState;
       applyTheme(state.theme);
+      applyAppearance();
       updateSoundUI();
       saveState();
       renderEverything();
@@ -2010,6 +2728,7 @@
 
     state = createDefaultState();
     applyTheme(state.theme);
+    applyAppearance();
     updateSoundUI();
     saveState();
     renderEverything();
@@ -2020,18 +2739,20 @@
 
   async function resetHabitProgress() {
     const accepted = await showConfirm({
-      title: "تصفير أيام الالتزام؟",
-      message: "سيُحذف تقدّم السلسلة الحالية، مع الاحتفاظ بالعنوان والهدف.",
+      title: "تصفير كل قوائم الالتزام؟",
+      message: "ستُحذف الأيام المكتملة من جميع القوائم، مع الاحتفاظ بأسمائها وعدد أيامها.",
       acceptText: "تصفير الأيام",
       cancelText: "إلغاء"
     });
     if (!accepted) return;
 
-    state.habit.completed = 0;
+    state.habits.forEach((habit) => {
+      habit.completed = 0;
+    });
     saveState();
-    updateHabitDisplay(null, false);
-    syncHabitSettings();
-    showToast("أُعيد تعيين تقدّم الالتزام.");
+    renderHabits();
+    renderHabitSettings();
+    showToast("أُعيد تعيين تقدّم كل قوائم الالتزام.");
   }
 
   dom.themeToggle.addEventListener("click", () => {
@@ -2159,27 +2880,44 @@
     }
   });
 
-  dom.habitPlus.addEventListener("click", () => {
-    const previous = state.habit.completed;
-    if (previous >= state.habit.target) return;
-    state.habit.completed = previous + 1;
-    saveState();
-    updateHabitDisplay(previous, true);
-    playMilestone();
+  dom.habitsList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
 
-    if (state.habit.completed === state.habit.target) {
-      showToast("اكتمل مسار الالتزام بالكامل. إنجاز رائع.");
-    } else if ([7, 30, 60].includes(state.habit.completed)) {
-      showToast(`سلسلة ${state.habit.completed} أيام. حافظ على الإيقاع.`);
+    const action = button.dataset.action;
+    if (action === "empty-add-habit") {
+      openSettings("habit");
+      addHabit();
+      return;
     }
-  });
+    if (action !== "habit-increment" && action !== "habit-decrement") return;
 
-  dom.habitMinus.addEventListener("click", () => {
-    if (state.habit.completed <= 0) return;
-    state.habit.completed -= 1;
+    const card = button.closest("[data-habit-id]");
+    if (!card) return;
+    const habit = state.habits.find((item) => item.id === card.dataset.habitId);
+    if (!habit) return;
+
+    const previous = habit.completed;
+    if (action === "habit-increment") {
+      habit.completed = clamp(habit.completed + 1, 0, habit.target);
+    } else {
+      habit.completed = clamp(habit.completed - 1, 0, habit.target);
+    }
+
+    if (habit.completed === previous) return;
     saveState();
-    updateHabitDisplay(null, false);
-    playDecrement();
+    updateHabitCard(habit.id, previous, action === "habit-increment");
+
+    if (action === "habit-increment") {
+      playMilestone();
+      if (habit.completed === habit.target) {
+        showToast(`اكتملت «${habit.title}» بالكامل. إنجاز رائع.`);
+      } else if ([7, 30, 60, 90].includes(habit.completed)) {
+        showToast(`سلسلة ${habit.completed} أيام في «${habit.title}». حافظ على الإيقاع.`);
+      }
+    } else {
+      playDecrement();
+    }
   });
 
   dom.countdownSettingsList.addEventListener("input", (event) => {
@@ -2320,45 +3058,250 @@
 
   dom.addCountdown.addEventListener("click", addCountdown);
   dom.addTracker.addEventListener("click", addTracker);
+  dom.addHabit.addEventListener("click", addHabit);
 
-  dom.habitTitleInput.addEventListener("input", () => {
-    const value = dom.habitTitleInput.value.slice(0, 50);
+  dom.habitSettingsList.addEventListener("input", (event) => {
+    const input = event.target.closest("[data-field]");
+    if (!input || input.dataset.field !== "title") return;
+    const row = input.closest("[data-id]");
+    if (!row) return;
+    const habit = state.habits.find((item) => item.id === row.dataset.id);
+    if (!habit) return;
+
+    const value = input.value.slice(0, 50);
     if (value.trim()) {
-      state.habit.title = value;
-      dom.habitTitleText.textContent = value;
+      habit.title = value;
       saveState();
+      updateHabitCard(habit.id);
     }
   });
 
-  dom.habitTitleInput.addEventListener("focusout", () => {
-    const value = dom.habitTitleInput.value.trim();
-    if (!value) {
-      dom.habitTitleInput.value = state.habit.title;
+  dom.habitSettingsList.addEventListener("change", (event) => {
+    const input = event.target.closest("[data-field]");
+    if (!input) return;
+    const field = input.dataset.field;
+    if (field !== "target" && field !== "completed") return;
+    const row = input.closest("[data-id]");
+    if (!row) return;
+    const habit = state.habits.find((item) => item.id === row.dataset.id);
+    if (!habit) return;
+
+    if (field === "target") {
+      const nextTarget = clampInteger(input.value, 1, MAX_TARGET_DAYS, habit.target);
+      habit.target = nextTarget;
+      if (habit.completed > nextTarget) habit.completed = nextTarget;
+      input.value = String(nextTarget);
+
+      const completedInput = row.querySelector('[data-field="completed"]');
+      if (completedInput) {
+        completedInput.max = String(nextTarget);
+        completedInput.value = String(habit.completed);
+      }
+    } else {
+      const nextCompleted = clampInteger(input.value, 0, habit.target, habit.completed);
+      habit.completed = nextCompleted;
+      input.value = String(nextCompleted);
+    }
+
+    saveState();
+    renderHabits();
+  });
+
+  dom.habitSettingsList.addEventListener("focusout", (event) => {
+    const input = event.target.closest("[data-field]");
+    if (!input || input.dataset.field !== "title") return;
+    const row = input.closest("[data-id]");
+    if (!row) return;
+    const habit = state.habits.find((item) => item.id === row.dataset.id);
+    if (!habit) return;
+
+    const trimmed = input.value.trim();
+    if (!trimmed) {
+      input.value = habit.title;
+    } else {
+      habit.title = trimmed.slice(0, 50);
+      input.value = habit.title;
+      saveState();
+      updateHabitCard(habit.id);
+    }
+  });
+
+  dom.habitSettingsList.addEventListener("click", (event) => {
+    const button = event.target.closest('[data-action="delete-habit"]');
+    if (!button) return;
+    const row = button.closest("[data-id]");
+    if (!row) return;
+    deleteHabit(row.dataset.id);
+  });
+
+  dom.todosList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const action = button.dataset.action;
+    if (action === "empty-add-todo") {
+      openSettings("todos");
+      addTodo();
       return;
     }
-    state.habit.title = value.slice(0, 50);
-    dom.habitTitleInput.value = state.habit.title;
-    dom.habitTitleText.textContent = state.habit.title;
-    saveState();
+    if (action === "toggle-todo") {
+      const card = button.closest("[data-todo-id]");
+      if (card) toggleTodo(card.dataset.todoId);
+      return;
+    }
+    if (action === "toggle-subtask") {
+      const row = button.closest("[data-todo-id]");
+      if (row) toggleSubtask(row.dataset.todoId, row.dataset.subId);
+      return;
+    }
+    if (action === "delete-todo") {
+      const card = button.closest("[data-todo-id]");
+      if (card) deleteTodo(card.dataset.todoId);
+      return;
+    }
+    if (action === "delete-subtask") {
+      const row = button.closest("[data-todo-id]");
+      if (row) deleteSubtask(row.dataset.todoId, row.dataset.subId);
+      return;
+    }
+    if (action === "add-subtask") {
+      const row = button.closest("[data-todo-id]");
+      if (!row) return;
+      const input = row.querySelector(".subtask-input");
+      if (input) addSubtask(row.dataset.todoId, input.value);
+      return;
+    }
   });
 
-  dom.habitTargetInput.addEventListener("change", () => {
-    const nextTarget = clampInteger(dom.habitTargetInput.value, 1, MAX_TARGET_DAYS, state.habit.target);
-    state.habit.target = nextTarget;
-    if (state.habit.completed > nextTarget) state.habit.completed = nextTarget;
-    dom.habitTargetInput.value = String(nextTarget);
-    dom.habitDoneInput.max = String(nextTarget);
-    dom.habitDoneInput.value = String(state.habit.completed);
-    saveState();
-    renderHabit();
+  dom.todosList.addEventListener("input", (event) => {
+    const input = event.target.closest(".subtask-input");
+    if (!input) return;
+    input.value = input.value.slice(0, 100);
   });
 
-  dom.habitDoneInput.addEventListener("change", () => {
-    const nextCompleted = clampInteger(dom.habitDoneInput.value, 0, state.habit.target, state.habit.completed);
-    state.habit.completed = nextCompleted;
-    dom.habitDoneInput.value = String(nextCompleted);
-    saveState();
-    updateHabitDisplay(null, false);
+  dom.todosList.addEventListener("keypress", (event) => {
+    if (event.key !== "Enter") return;
+    const input = event.target.closest(".subtask-input");
+    if (!input) return;
+    event.preventDefault();
+    const row = input.closest("[data-todo-id]");
+    if (row) addSubtask(row.dataset.todoId, input.value);
+  });
+
+  dom.addTodo.addEventListener("click", addTodo);
+
+  dom.todoSettingsList.addEventListener("input", (event) => {
+    const input = event.target.closest("[data-field]");
+    if (!input) return;
+    const field = input.dataset.field;
+    if (field !== "title" && field !== "subtitle") return;
+    input.value = input.value.slice(0, 100);
+  });
+
+  dom.todoSettingsList.addEventListener("change", (event) => {
+    const input = event.target.closest("[data-field]");
+    if (!input) return;
+    const field = input.dataset.field;
+    const row = input.closest("[data-id]");
+    const subRow = input.closest("[data-todo-id][data-sub-id]");
+
+    if (field === "title") {
+      if (!row) return;
+      const todo = state.todos.find((item) => item.id === row.dataset.id);
+      if (!todo) return;
+      const value = input.value.trim();
+      if (!value) {
+        input.value = todo.title;
+        return;
+      }
+      todo.title = value.slice(0, 100);
+      input.value = todo.title;
+      saveState();
+      renderTodos();
+      return;
+    }
+
+    if (field === "subtitle") {
+      if (!subRow) return;
+      const todo = state.todos.find((item) => item.id === subRow.dataset.todoId);
+      if (!todo) return;
+      const sub = (todo.subtasks || []).find((s) => s.id === subRow.dataset.subId);
+      if (!sub) return;
+      const value = input.value.trim();
+      if (!value) {
+        input.value = sub.title;
+        return;
+      }
+      sub.title = value.slice(0, 100);
+      input.value = sub.title;
+      saveState();
+      renderTodos();
+    }
+  });
+
+  dom.todoSettingsList.addEventListener("focusout", (event) => {
+    const input = event.target.closest("[data-field]");
+    if (!input || input.dataset.field !== "title") return;
+    const row = input.closest("[data-id]");
+    if (!row) return;
+    const todo = state.todos.find((item) => item.id === row.dataset.id);
+    if (!todo) return;
+    const trimmed = input.value.trim();
+    if (!trimmed) {
+      input.value = todo.title;
+    } else {
+      todo.title = trimmed.slice(0, 100);
+      input.value = todo.title;
+      saveState();
+      renderTodos();
+    }
+  });
+
+  dom.todoSettingsList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const action = button.dataset.action;
+    if (action === "toggle-todo-setting") {
+      const row = button.closest("[data-id]");
+      if (row) toggleTodo(row.dataset.id);
+      return;
+    }
+    if (action === "delete-todo") {
+      const row = button.closest("[data-id]");
+      if (row) deleteTodo(row.dataset.id);
+      return;
+    }
+    if (action === "add-subtask-setting") {
+      const row = button.closest("[data-id]");
+      if (!row) return;
+      const input = row.querySelector('[data-field="newsub-setting"]');
+      if (input) addSubtask(row.dataset.id, input.value);
+      return;
+    }
+    if (action === "delete-subtask") {
+      const row = button.closest("[data-todo-id][data-sub-id]");
+      if (row) deleteSubtask(row.dataset.todoId, row.dataset.subId);
+      return;
+    }
+  });
+
+  dom.appearanceUpload.addEventListener("click", () => dom.appearanceFile.click());
+  dom.appearanceFile.addEventListener("change", () => handleAppearanceFile(dom.appearanceFile.files?.[0]));
+  dom.appearanceRemove.addEventListener("click", removeAppearanceImage);
+
+  [
+    ["blur", dom.appearanceBlur, dom.appearanceBlurValue],
+    ["glow", dom.appearanceGlow, dom.appearanceGlowValue],
+    ["opacity", dom.appearanceOpacity, dom.appearanceOpacityValue]
+  ].forEach(([key, input, output]) => {
+    if (!input) return;
+    input.addEventListener("input", () => {
+      state.appearance[key] = Number(input.value);
+      if (output) output.textContent = String(input.value);
+      applyAppearance();
+    });
+    input.addEventListener("change", () => saveState());
   });
 
   dom.resetHabit.addEventListener("click", resetHabitProgress);
@@ -2372,12 +3315,19 @@
     try {
       state = normalizeState(JSON.parse(event.newValue));
       applyTheme(state.theme);
+      applyAppearance();
       updateSoundUI();
       renderEverything();
       if (dom.settingsLayer.classList.contains("is-open")) renderSettingsLists();
     } catch (error) {
       console.warn("تعذّرت مزامنة التغييرات بين النوافذ.", error);
     }
+  });
+
+  let habitResizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(habitResizeTimer);
+    habitResizeTimer = setTimeout(renderHabits, 160);
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -2404,6 +3354,7 @@
   }
 
   applyTheme(state.theme);
+  applyAppearance();
   updateSoundUI();
   renderEverything();
   renderSettingsLists();
